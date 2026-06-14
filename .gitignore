@@ -7,3 +7,94 @@ frontend/node_modules/
 /data/
 wansaturator
 .claude.local.md
+
+# --- appended for backup prep ---
+# OS
+.DS_Store
+**/.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Compiled binaries / Go build output
+/server
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Build artifacts. Anchored to repo root so the embedded, intentionally-tracked
+# cmd/server/frontend/dist/ is NOT ignored (the Go binary go:embed's it).
+/dist/
+/build/
+/out/
+.next/
+.turbo/
+.expo/
+!cmd/server/frontend/dist/
+!cmd/server/frontend/dist/**
+
+# Node
+.pnp
+.pnp.js
+.npmrc
+
+# Python (in case of tooling/scripts)
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+coverage/
+
+# Test output
+e2e/test-results/
+e2e/playwright-report/
+playwright-report/
+test-results/
+
+# Claude Code local agent scratch (stale worktrees / agent memory — bloat, not source)
+.claude/agent-memory/
+.claude/worktrees/
+
+# Secrets / credentials
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+*.p8
+*.p12
+*.pfx
+*.jks
+credentials*.json
+*service*account*.json
+*secret*.json
+secrets.yml
+secrets.yaml
+secrets.json
+secrets.env
+.pypirc
+terraform.tfvars
+*.tfstate
+*.tfstate.*
+
+# Databases
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+
+# Model weights / large binary artifacts
+*.safetensors
+*.gguf
+*.pt
+*.ckpt
+*.onnx
