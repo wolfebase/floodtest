@@ -98,3 +98,25 @@ terraform.tfvars
 *.pt
 *.ckpt
 *.onnx
+
+# --- grok backup safety (do not remove) ---
+.env
+.env.local
+.env.production
+.env.development
+.env.staging
+.env.*
+!.env.example
+auth.json
+credentials.json
+google-services.json
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+*.deb
+secrets/
+VoiceRecordings/
+.claude/worktrees/
+.DS_Store
