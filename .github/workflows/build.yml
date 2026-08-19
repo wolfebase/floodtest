@@ -6,6 +6,9 @@ on:
       - main
     tags:
       - "v*"
+  pull_request:
+    branches:
+      - main
 
 jobs:
   test:
@@ -56,12 +59,26 @@ jobs:
           npx playwright install --with-deps chromium
           DATA_DIR=/tmp/floodtest-e2e ../wansaturator &
           SERVER_PID=$!
-          until curl -sf http://localhost:7860/api/status > /dev/null 2>&1; do sleep 0.5; done
+          # Bounded wait: an unbounded `until` loop hangs the job for the full
+          # six-hour default timeout whenever the binary fails to start.
+          for _ in $(seq 1 60); do
+            curl -sf http://localhost:7860/api/status > /dev/null 2>&1 && break
+            sleep 0.5
+          done
+          if ! curl -sf http://localhost:7860/api/status > /dev/null 2>&1; then
+            echo "server did not become ready within 30s"
+            kill $SERVER_PID || true
+            exit 1
+          fi
           npx playwright test
           kill $SERVER_PID || true
 
   build:
     needs: test
+    # Pull requests run the test job only. Publishing an image from an
+    # unmerged branch would tag untrusted code as :latest, and fork PRs
+    # cannot be granted packages:write in any case.
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
     permissions:
