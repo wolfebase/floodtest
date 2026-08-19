@@ -23,21 +23,14 @@ type ServerEntry struct {
 var DefaultServerEntries = []ServerEntry{
 	// --- Hetzner (US, Germany, Finland) — 10 GB files ---
 	{"http://ash-speed.hetzner.com/10GB.bin", "Ashburn, VA, US"},
-	{"http://speed.hetzner.de/10GB.bin", "Falkenstein, DE"},
 	{"http://fsn1-speed.hetzner.com/10GB.bin", "Falkenstein, DE"},
 	{"http://nbg1-speed.hetzner.com/10GB.bin", "Nuremberg, DE"},
 	{"http://hel1-speed.hetzner.com/10GB.bin", "Helsinki, FI"},
 
 	// --- OVH (France) — 10 GB ---
 	{"http://proof.ovh.net/files/10Gb.dat", "Gravelines, FR"},
-	{"http://rbx-proof.ovh.net/files/10Gb.dat", "Roubaix, FR"},
-	{"http://gra-proof.ovh.net/files/10Gb.dat", "Gravelines, FR"},
 
 	// --- Leaseweb (US) — 10 GB ---
-	{"http://mirror.us.leaseweb.net/speedtest/10000mb.bin", "Manassas, VA, US"},
-	{"http://mirror.wdc1.us.leaseweb.net/speedtest/10000mb.bin", "Washington DC, US"},
-	{"http://mirror.sfo12.us.leaseweb.net/speedtest/10000mb.bin", "San Francisco, CA, US"},
-	{"http://mirror.dal10.us.leaseweb.net/speedtest/10000mb.bin", "Dallas, TX, US"},
 
 	// --- Online.net (France) — 10 GB ---
 	{"http://ping.online.net/10000Mo.dat", "Paris, FR"},
@@ -53,7 +46,6 @@ var DefaultServerEntries = []ServerEntry{
 	{"http://il-us-ping.vultr.com/vultr.com.1000MB.bin", "Chicago, IL, US"},
 	{"http://tx-us-ping.vultr.com/vultr.com.1000MB.bin", "Dallas, TX, US"},
 	{"http://ga-us-ping.vultr.com/vultr.com.1000MB.bin", "Atlanta, GA, US"},
-	{"http://sea-us-ping.vultr.com/vultr.com.1000MB.bin", "Seattle, WA, US"},
 
 	// --- Vultr EU (1 GB files) ---
 	{"http://ams-nl-ping.vultr.com/vultr.com.1000MB.bin", "Amsterdam, NL"},
@@ -68,15 +60,12 @@ var DefaultServerEntries = []ServerEntry{
 	{"http://speedtest.chicago.linode.com/100MB-chicago.bin", "Chicago, IL, US"},
 
 	// --- Clouvider (10 GB files) ---
-	{"http://lon.speedtest.clouvider.net/10G.bin", "London, UK"},
-	{"http://nyc.speedtest.clouvider.net/10G.bin", "New York, NY, US"},
-	{"http://dal.speedtest.clouvider.net/10G.bin", "Dallas, TX, US"},
-	{"http://la.speedtest.clouvider.net/10G.bin", "Los Angeles, CA, US"},
+	{"http://lon.speedtest.clouvider.net/10g.bin", "London, UK"},
+	{"http://nyc.speedtest.clouvider.net/10g.bin", "New York, NY, US"},
+	{"http://dal.speedtest.clouvider.net/10g.bin", "Dallas, TX, US"},
+	{"http://la.speedtest.clouvider.net/10g.bin", "Los Angeles, CA, US"},
 
 	// --- FDCservers (10 GB files) ---
-	{"http://lg.chi.fdcservers.net/10GBtest.zip", "Chicago, IL, US"},
-	{"http://lg.den.fdcservers.net/10GBtest.zip", "Denver, CO, US"},
-	{"http://lg.atl.fdcservers.net/10GBtest.zip", "Atlanta, GA, US"},
 
 	// --- WorldStream (10 GB) ---
 	{"http://speedtest.worldstream.nl/10G.bin", "Naaldwijk, NL"},
@@ -85,8 +74,6 @@ var DefaultServerEntries = []ServerEntry{
 	{"http://ipv4.download.thinkbroadband.com/1GB.zip", "London, UK"},
 
 	// --- Leaseweb EU (10 GB) ---
-	{"http://mirror.nl.leaseweb.net/speedtest/10000mb.bin", "Haarlem, NL"},
-	{"http://mirror.de.leaseweb.net/speedtest/10000mb.bin", "Frankfurt, DE"},
 
 	// --- Vultr additional US (1 GB) ---
 	{"http://fl-us-ping.vultr.com/vultr.com.1000MB.bin", "Miami, FL, US"},
@@ -108,7 +95,6 @@ var DefaultServerEntries = []ServerEntry{
 	{"https://lg-dal.racknerd.com/test_files/1GB.test", "Dallas, TX, US"},
 	{"https://lg-chi.racknerd.com/test_files/1GB.test", "Chicago, IL, US"},
 	{"https://lg-ny.racknerd.com/test_files/1GB.test", "New York, NY, US"},
-	{"https://lg-lax02.racknerd.com/test_files/1GB.test", "Los Angeles, CA, US"},
 	{"https://lg-sj.racknerd.com/test_files/1GB.test", "San Jose, CA, US"},
 
 	// --- WebNX — 10 GB ---
