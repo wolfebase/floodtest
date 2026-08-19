@@ -258,7 +258,7 @@ func (e *Engine) uploadLoop(ctx context.Context) {
 					return
 				}
 
-				toWrite := int64(len(buf))
+				toWrite := limitedChunk(limiter, int64(len(buf)))
 				if remaining := chunkSize - written; remaining < toWrite {
 					toWrite = remaining
 				}
@@ -272,6 +272,7 @@ func (e *Engine) uploadLoop(ctx context.Context) {
 				// Apply rate limiting if configured.
 				if limiter != nil {
 					if err := limiter.WaitN(ctx, n); err != nil {
+						pw.CloseWithError(fmt.Errorf("rate limiter: %w", err))
 						return
 					}
 				}
