@@ -203,6 +203,22 @@ func (e *HTTPEngine) uploadLoop(ctx context.Context) {
 	}
 }
 
+// limitedChunk caps want to the limiter's burst size.
+//
+// rate.Limiter.WaitN returns an error immediately — it does not block — when n
+// is larger than the bucket can ever hold. Callers writing in fixed-size blocks
+// must therefore shrink the block to one bucketful rather than assume WaitN
+// will simply wait longer.
+func limitedChunk(limiter *rate.Limiter, want int64) int64 {
+	if limiter == nil {
+		return want
+	}
+	if b := int64(limiter.Burst()); b > 0 && b < want {
+		return b
+	}
+	return want
+}
+
 // uploadTo performs a single HTTP POST of random data to the given server URL.
 // buf must be a pre-filled random data buffer (reused across calls to avoid crypto/rand overhead).
 func (e *HTTPEngine) uploadTo(ctx context.Context, client *http.Client, serverURL string, buf []byte) error {
@@ -237,7 +253,7 @@ func (e *HTTPEngine) uploadTo(ctx context.Context, client *http.Client, serverUR
 				return
 			}
 
-			toWrite := int64(len(buf))
+			toWrite := limitedChunk(limiter, int64(len(buf)))
 			if remaining := chunkSize - written; remaining < toWrite {
 				toWrite = remaining
 			}
@@ -246,6 +262,7 @@ func (e *HTTPEngine) uploadTo(ctx context.Context, client *http.Client, serverUR
 
 			if limiter != nil {
 				if err := limiter.WaitN(ctx, n); err != nil {
+					pw.CloseWithError(fmt.Errorf("rate limiter: %w", err))
 					return
 				}
 			}
