@@ -1,6 +1,8 @@
 package download
 
 import (
+	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -222,6 +224,38 @@ func TestServerList_ResetCooldowns(t *testing.T) {
 		}
 		if s.ConsecutiveFailures != 0 {
 			t.Errorf("server %s should have 0 consecutive failures after ResetCooldowns, got %d", s.URL, s.ConsecutiveFailures)
+		}
+	}
+}
+
+// TestDefaultServerEntriesAreWellFormed is a static guard: no network, safe in CI.
+// It catches the duplicate/typo class of breakage that let a wrong-cased path and
+// several dead hosts sit in the shipped list unnoticed.
+func TestDefaultServerEntriesAreWellFormed(t *testing.T) {
+	seen := make(map[string]int, len(DefaultServerEntries))
+	for i, e := range DefaultServerEntries {
+		if prev, dup := seen[e.URL]; dup {
+			t.Errorf("entry %d duplicates entry %d: %s", i, prev, e.URL)
+		}
+		seen[e.URL] = i
+
+		if strings.TrimSpace(e.Location) == "" {
+			t.Errorf("entry %d (%s) has an empty Location", i, e.URL)
+		}
+
+		u, err := url.Parse(e.URL)
+		if err != nil {
+			t.Errorf("entry %d (%s) is not a valid URL: %v", i, e.URL, err)
+			continue
+		}
+		if u.Scheme != "http" && u.Scheme != "https" {
+			t.Errorf("entry %d (%s) has scheme %q, want http or https", i, e.URL, u.Scheme)
+		}
+		if u.Host == "" {
+			t.Errorf("entry %d (%s) has no host", i, e.URL)
+		}
+		if u.Path == "" || u.Path == "/" {
+			t.Errorf("entry %d (%s) has no file path", i, e.URL)
 		}
 	}
 }
