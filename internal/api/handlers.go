@@ -76,7 +76,20 @@ type settingsUpdateRequest struct {
 	UploadMode           *string   `json:"uploadMode"`
 	UploadEndpoints      *[]string `json:"uploadEndpoints"`
 	AutoMode             *string   `json:"autoMode"`
+
+	// Read-only mirrors of fields GET /api/settings returns. They are accepted
+	// and ignored purely so a client can post back the object it just fetched
+	// instead of being rejected for echoing our own response.
+	WebPort              *int     `json:"webPort"`
+	MeasuredDownloadMbps *float64 `json:"measuredDownloadMbps"`
+	MeasuredUploadMbps   *float64 `json:"measuredUploadMbps"`
+	LastSpeedTestTime    *string  `json:"lastSpeedTestTime"`
 }
+
+// redactedSecret is what GET /api/settings returns in place of a stored B2
+// application key. PUT treats it as "leave the existing value alone", so the
+// UI's read-modify-write cycle cannot overwrite the real key with a placeholder.
+const redactedSecret = "________REDACTED________"
 
 func writeJSON(w http.ResponseWriter, v interface{}) {
 	w.Header().Set("Content-Type", "application/json")
@@ -87,6 +100,23 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
+// unknownFieldName pulls the field name out of encoding/json's unknown-field
+// error, whose text is `json: unknown field "name"`. The name is the caller's
+// own input, so returning it discloses nothing about our internals.
+func unknownFieldName(err error) (string, bool) {
+	const prefix = "json: unknown field "
+	msg := err.Error()
+	i := strings.Index(msg, prefix)
+	if i < 0 {
+		return "", false
+	}
+	name, uerr := strconv.Unquote(strings.TrimSpace(msg[i+len(prefix):]))
+	if uerr != nil || name == "" {
+		return "", false
+	}
+	return name, true
 }
 
 func newBadRequestError(format string, args ...interface{}) error {
@@ -105,6 +135,13 @@ func decodeJSONBody(r *http.Request, dst interface{}, allowEmpty bool) error {
 	if err := decoder.Decode(dst); err != nil {
 		if allowEmpty && errors.Is(err, io.EOF) {
 			return nil
+		}
+		// Surface the offending field name — it came from the caller's own
+		// payload, so echoing it leaks nothing, and "invalid request body"
+		// alone is undebuggable. Everything else stays generic and is logged.
+		log.Printf("decode %s %s: %v", r.Method, r.URL.Path, err)
+		if field, ok := unknownFieldName(err); ok {
+			return newBadRequestError("unknown field %q", field)
 		}
 		return newBadRequestError("invalid request body")
 	}
@@ -554,6 +591,11 @@ func (a *App) HandleDeleteSchedule(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) HandleGetSettings(w http.ResponseWriter, r *http.Request) {
 	cfg := a.Config.Get()
+	// No endpoint on this service is authenticated, so the B2 application key
+	// must never leave the process. Send a placeholder that PUT knows to ignore.
+	if cfg.B2AppKey != "" {
+		cfg.B2AppKey = redactedSecret
+	}
 	writeJSON(w, cfg)
 }
 
@@ -568,7 +610,7 @@ func (a *App) HandleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		if updates.B2KeyID != nil {
 			cfg.B2KeyID = strings.TrimSpace(*updates.B2KeyID)
 		}
-		if updates.B2AppKey != nil {
+		if updates.B2AppKey != nil && strings.TrimSpace(*updates.B2AppKey) != redactedSecret {
 			cfg.B2AppKey = strings.TrimSpace(*updates.B2AppKey)
 		}
 		if updates.B2BucketName != nil {

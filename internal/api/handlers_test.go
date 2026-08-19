@@ -44,8 +44,8 @@ func testApp(t *testing.T) *App {
 	return &App{
 		DB: d, Config: cfg, Scheduler: sched, Hub: NewWsHub(),
 		IsRunning:               func() bool { return false },
-		GetDownloadStreams:       func() int { return 0 },
-		GetUploadStreams:         func() int { return 0 },
+		GetDownloadStreams:      func() int { return 0 },
+		GetUploadStreams:        func() int { return 0 },
 		GetSessionStart:         func() time.Time { return time.Now() },
 		GetSessionDownloadBytes: func() int64 { return 0 },
 		GetSessionUploadBytes:   func() int64 { return 0 },
@@ -449,4 +449,134 @@ func TestHandleDailyUsage_WithData(t *testing.T) {
 	if body[0]["uploadBytes"] != float64(500000) {
 		t.Errorf("expected uploadBytes=500000, got %v", body[0]["uploadBytes"])
 	}
+}
+
+// ---------- settings secret handling & round-trip ----------
+
+const testAppKey = "K005realSecretValue"
+
+func settingsAppWithB2(t *testing.T) *App {
+	t.Helper()
+	app := testApp(t)
+	if err := app.Config.Update(func(c *config.Snapshot) error {
+		c.B2KeyID = "005keyid"
+		c.B2AppKey = testAppKey
+		return nil
+	}); err != nil {
+		t.Fatalf("seed b2 creds: %v", err)
+	}
+	return app
+}
+
+func getSettingsBody(t *testing.T, app *App) map[string]interface{} {
+	t.Helper()
+	rr := httptest.NewRecorder()
+	app.HandleGetSettings(rr, httptest.NewRequest(http.MethodGet, "/api/settings", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /api/settings = %d, want 200", rr.Code)
+	}
+	var body map[string]interface{}
+	if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode settings: %v", err)
+	}
+	return body
+}
+
+func putSettings(t *testing.T, app *App, payload interface{}) *httptest.ResponseRecorder {
+	t.Helper()
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("marshal payload: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPut, "/api/settings", bytes.NewReader(raw))
+	rr := httptest.NewRecorder()
+	app.HandleUpdateSettings(rr, req)
+	return rr
+}
+
+// GET /api/settings must not hand the B2 application key to an unauthenticated
+// caller. Every endpoint on this service is public.
+func TestGetSettingsRedactsB2AppKey(t *testing.T) {
+	app := settingsAppWithB2(t)
+	body := getSettingsBody(t, app)
+
+	if got := body["b2AppKey"]; got == testAppKey {
+		t.Errorf("GET /api/settings leaked the B2 application key: %v", got)
+	}
+	if !strings.Contains(string(mustJSON(t, body)), "b2AppKey") {
+		t.Errorf("b2AppKey field should still be present (redacted), so the UI can render it")
+	}
+
+	// Asserts GET is non-destructive. Snapshot is returned by value, so this
+	// currently cannot fail for a string field — it pins the invariant rather
+	// than catching a live regression.
+	if got := app.Config.Get().B2AppKey; got != testAppKey {
+		t.Fatalf("GET mutated stored config: B2AppKey is now %q, want %q", got, testAppKey)
+	}
+}
+
+// The UI reloads settings and posts them back verbatim (Settings.tsx
+// handleTestConnection). Redaction must therefore never overwrite the stored
+// secret with its own placeholder.
+func TestUpdateSettingsPreservesRedactedSecret(t *testing.T) {
+	app := settingsAppWithB2(t)
+	body := getSettingsBody(t, app)
+
+	rr := putSettings(t, app, map[string]interface{}{"b2AppKey": body["b2AppKey"]})
+	if rr.Code != http.StatusOK {
+		t.Fatalf("PUT redacted key = %d (%s), want 200", rr.Code, rr.Body.String())
+	}
+	if got := app.Config.Get().B2AppKey; got != testAppKey {
+		t.Errorf("stored B2AppKey = %q, want it left untouched as %q", got, testAppKey)
+	}
+}
+
+// A real new secret must still be written.
+func TestUpdateSettingsStoresNewSecret(t *testing.T) {
+	app := settingsAppWithB2(t)
+	rr := putSettings(t, app, map[string]interface{}{"b2AppKey": "K005brandNewKey"})
+	if rr.Code != http.StatusOK {
+		t.Fatalf("PUT new key = %d (%s), want 200", rr.Code, rr.Body.String())
+	}
+	if got := app.Config.Get().B2AppKey; got != "K005brandNewKey" {
+		t.Errorf("stored B2AppKey = %q, want %q", got, "K005brandNewKey")
+	}
+}
+
+// Read-modify-write is the obvious way to use this API. Today GET returns
+// fields (webPort, measuredDownloadMbps, ...) that PUT rejects outright, so
+// posting back what you just fetched is a 400.
+func TestUpdateSettingsAcceptsItsOwnGetResponse(t *testing.T) {
+	app := settingsAppWithB2(t)
+	body := getSettingsBody(t, app)
+
+	rr := putSettings(t, app, body)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET->PUT round-trip = %d (%s), want 200", rr.Code, rr.Body.String())
+	}
+	if got := app.Config.Get().B2AppKey; got != testAppKey {
+		t.Errorf("round-trip clobbered the secret: got %q, want %q", got, testAppKey)
+	}
+}
+
+// A genuinely unknown field should still be rejected, but the message has to
+// say which one — "invalid request body" is undebuggable.
+func TestUpdateSettingsNamesUnknownField(t *testing.T) {
+	app := testApp(t)
+	rr := putSettings(t, app, map[string]interface{}{"totallyMadeUpField": 1})
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("PUT unknown field = %d, want 400", rr.Code)
+	}
+	if !strings.Contains(rr.Body.String(), "totallyMadeUpField") {
+		t.Errorf("error %q should name the offending field", rr.Body.String())
+	}
+}
+
+func mustJSON(t *testing.T, v interface{}) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	return b
 }
